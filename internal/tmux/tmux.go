@@ -1,0 +1,174 @@
+package tmux
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/GianlucaP106/gotmux/gotmux"
+)
+
+type Manager struct {
+	tmux *gotmux.Tmux
+}
+
+func New() (*Manager, error) {
+	t, err := gotmux.DefaultTmux()
+	if err != nil {
+		return nil, fmt.Errorf("init tmux: %w", err)
+	}
+	return &Manager{tmux: t}, nil
+}
+
+func (m *Manager) CreateSession(name, workingDir string) (*gotmux.Session, error) {
+	opts := &gotmux.SessionOptions{
+		Name:           name,
+		StartDirectory: workingDir,
+	}
+	session, err := m.tmux.NewSession(opts)
+	if err != nil {
+		return nil, fmt.Errorf("create session %q: %w", name, err)
+	}
+	return session, nil
+}
+
+func (m *Manager) GetSession(name string) (*gotmux.Session, error) {
+	sessions, err := m.tmux.ListSessions()
+	if err != nil {
+		return nil, fmt.Errorf("list sessions: %w", err)
+	}
+
+	for _, s := range sessions {
+		if s.Name == name {
+			return s, nil
+		}
+	}
+	return nil, nil
+}
+
+func (m *Manager) SessionExists(name string) (bool, error) {
+	s, err := m.GetSession(name)
+	if err != nil {
+		return false, err
+	}
+	return s != nil, nil
+}
+
+func (m *Manager) KillSession(name string) error {
+	session, err := m.GetSession(name)
+	if err != nil {
+		return err
+	}
+	if session == nil {
+		return nil
+	}
+	return session.Kill()
+}
+
+func (m *Manager) CreatePane(session *gotmux.Session, name, workingDir string) (*gotmux.Pane, error) {
+	windows, err := session.ListWindows()
+	if err != nil {
+		return nil, fmt.Errorf("list windows: %w", err)
+	}
+
+	if len(windows) == 0 {
+		return nil, fmt.Errorf("session has no windows")
+	}
+
+	window := windows[0]
+	panes, err := window.ListPanes()
+	if err != nil {
+		return nil, fmt.Errorf("list panes: %w", err)
+	}
+
+	if len(panes) == 0 {
+		return nil, fmt.Errorf("window has no panes")
+	}
+
+	lastPane := panes[len(panes)-1]
+
+	args := []string{"split-window", "-v", "-t", lastPane.Id}
+	if workingDir != "" {
+		args = append(args, "-c", workingDir)
+	}
+
+	_, err = m.tmux.Command(args...)
+	if err != nil {
+		return nil, fmt.Errorf("split pane: %w", err)
+	}
+
+	panes, err = window.ListPanes()
+	if err != nil {
+		return nil, fmt.Errorf("list panes after split: %w", err)
+	}
+
+	return panes[len(panes)-1], nil
+}
+
+func (m *Manager) SendToPane(pane *gotmux.Pane, command string) error {
+	return pane.SendKeys(command)
+}
+
+func (m *Manager) GetPaneByID(session *gotmux.Session, paneID string) (*gotmux.Pane, error) {
+	windows, err := session.ListWindows()
+	if err != nil {
+		return nil, fmt.Errorf("list windows: %w", err)
+	}
+
+	for _, w := range windows {
+		panes, err := w.ListPanes()
+		if err != nil {
+			continue
+		}
+		for _, p := range panes {
+			if p.Id == paneID {
+				return p, nil
+			}
+		}
+	}
+	return nil, nil
+}
+
+func (m *Manager) ListPanes(session *gotmux.Session) ([]*gotmux.Pane, error) {
+	windows, err := session.ListWindows()
+	if err != nil {
+		return nil, fmt.Errorf("list windows: %w", err)
+	}
+
+	var allPanes []*gotmux.Pane
+	for _, w := range windows {
+		panes, err := w.ListPanes()
+		if err != nil {
+			continue
+		}
+		allPanes = append(allPanes, panes...)
+	}
+	return allPanes, nil
+}
+
+func (m *Manager) StartClaudeInPane(pane *gotmux.Pane, task, model string) error {
+	cmd := "claude"
+	if model != "" && model != "sonnet" {
+		cmd += " --model " + model
+	}
+	if task != "" {
+		escapedTask := strings.ReplaceAll(task, "'", "'\\''")
+		cmd += fmt.Sprintf(" '%s'", escapedTask)
+	}
+	return pane.SendKeys(cmd)
+}
+
+func (m *Manager) KillPane(pane *gotmux.Pane) error {
+	return pane.Kill()
+}
+
+func (m *Manager) ApplyLayout(session *gotmux.Session) error {
+	windows, err := session.ListWindows()
+	if err != nil {
+		return fmt.Errorf("list windows: %w", err)
+	}
+
+	if len(windows) > 0 {
+		return windows[0].SelectLayout(gotmux.WindowLayoutTiled)
+	}
+	return nil
+}
