@@ -81,21 +81,21 @@ func runStart(cmd *cobra.Command, args []string) error {
 	var systemPrompt string
 	if alias == "master" {
 		contextPath := context.GetMasterContextPath(cfg, session.ID)
-		content, err := os.ReadFile(contextPath)
+		data, err := os.ReadFile(contextPath)
 		if err != nil {
-			fmt.Fprintf(cmd.ErrOrStderr(), "warning: could not read master context: %v\n", err)
+			fmt.Fprintf(os.Stderr, "warning: could not read master context: %v\n", err)
 			systemPrompt = "You are the master agent coordinating a swarm session. Use swarm commands to spawn and manage worker agents."
 		} else {
-			systemPrompt = string(content)
+			systemPrompt = string(data)
 		}
 	} else {
 		contextPath := context.GetWorkerContextPath(cfg, session.ID, agent.ID)
-		content, err := os.ReadFile(contextPath)
+		data, err := os.ReadFile(contextPath)
 		if err != nil {
-			fmt.Fprintf(cmd.ErrOrStderr(), "warning: could not read worker context: %v\n", err)
+			fmt.Fprintf(os.Stderr, "warning: could not read worker context: %v\n", err)
 			systemPrompt = fmt.Sprintf("You are worker agent '%s'. Your task: %s", alias, agent.Task)
 		} else {
-			systemPrompt = string(content)
+			systemPrompt = string(data)
 		}
 	}
 

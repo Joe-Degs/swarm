@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -128,6 +129,10 @@ func runInit(cmd *cobra.Command, args []string) error {
 		fmt.Fprintf(os.Stderr, "warning: failed to generate master context: %v\n", err)
 	}
 
+	if err := createClaudeSettings(workDir); err != nil {
+		fmt.Fprintf(os.Stderr, "warning: failed to create claude settings: %v\n", err)
+	}
+
 	if len(panes) > 0 {
 		if err := tmuxMgr.SetAgentEnv(panes[0], masterID); err != nil {
 			fmt.Fprintf(os.Stderr, "warning: failed to set agent env: %v\n", err)
@@ -139,6 +144,44 @@ func runInit(cmd *cobra.Command, args []string) error {
 	fmt.Printf("  tmux: %s\n", tmuxName)
 	fmt.Printf("  dir: %s\n", workDir)
 	fmt.Printf("\nAttach with: tmux attach -t %s\n", tmuxName)
+
+	return nil
+}
+
+func createClaudeSettings(workDir string) error {
+	claudeDir := filepath.Join(workDir, ".claude")
+	if err := os.MkdirAll(claudeDir, 0755); err != nil {
+		return fmt.Errorf("create .claude dir: %w", err)
+	}
+
+	settingsPath := filepath.Join(claudeDir, "settings.json")
+
+	if _, err := os.Stat(settingsPath); err == nil {
+		return nil
+	}
+
+	swarmBin, err := os.Executable()
+	if err != nil {
+		swarmBin = "swarm"
+	}
+
+	settings := map[string]interface{}{
+		"permissions": map[string]interface{}{
+			"allow": []string{
+				fmt.Sprintf("Bash(%s *)", swarmBin),
+				"Bash(swarm *)",
+			},
+		},
+	}
+
+	data, err := json.MarshalIndent(settings, "", "  ")
+	if err != nil {
+		return fmt.Errorf("marshal settings: %w", err)
+	}
+
+	if err := os.WriteFile(settingsPath, data, 0644); err != nil {
+		return fmt.Errorf("write settings: %w", err)
+	}
 
 	return nil
 }

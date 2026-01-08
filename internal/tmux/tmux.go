@@ -104,8 +104,13 @@ func (m *Manager) CreatePane(session *gotmux.Session, name, workingDir string) (
 	return panes[len(panes)-1], nil
 }
 
-func (m *Manager) SendToPane(pane *gotmux.Pane, command string) error {
-	return pane.SendKeys(command)
+func (m *Manager) SendToPane(pane *gotmux.Pane, text string) error {
+	_, err := m.tmux.Command("send-keys", "-t", pane.Id, "-l", text)
+	if err != nil {
+		return fmt.Errorf("send text: %w", err)
+	}
+	_, err = m.tmux.Command("send-keys", "-t", pane.Id, "Enter")
+	return err
 }
 
 func (m *Manager) GetPaneByID(session *gotmux.Session, paneID string) (*gotmux.Pane, error) {
@@ -226,4 +231,16 @@ func (m *Manager) SetAgentEnv(pane *gotmux.Pane, agentID string) error {
 	}
 	_, err = m.tmux.Command("send-keys", "-t", pane.Id, "Enter")
 	return err
+}
+
+func (m *Manager) CapturePane(paneID string, lines int) (string, error) {
+	args := []string{"capture-pane", "-p", "-t", paneID}
+	if lines > 0 {
+		args = append(args, "-S", fmt.Sprintf("-%d", lines))
+	}
+	output, err := m.tmux.Command(args...)
+	if err != nil {
+		return "", fmt.Errorf("capture pane: %w", err)
+	}
+	return output, nil
 }
