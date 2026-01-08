@@ -69,6 +69,11 @@ func init() {
 	rootCmd.AddCommand(destroyCmd)
 	rootCmd.AddCommand(resumeCmd)
 	rootCmd.AddCommand(versionCmd)
+
+	rootCmd.AddCommand(spawnCmd)
+	rootCmd.AddCommand(agentsCmd)
+	rootCmd.AddCommand(stopCmd)
+	rootCmd.AddCommand(attachCmd)
 }
 
 var versionCmd = &cobra.Command{

@@ -72,7 +72,9 @@ func runResume(cmd *cobra.Command, args []string) error {
 
 	for _, a := range agents {
 		if a.Alias == "master" {
-			a.PaneID = masterPane.Id
+			if err := database.UpdateAgentPaneID(a.ID, masterPane.Id); err != nil {
+				fmt.Fprintf(os.Stderr, "warning: failed to update master pane ID: %v\n", err)
+			}
 			if a.Task != "" {
 				if err := tmuxMgr.StartClaudeInPane(masterPane, a.Task, a.Model); err != nil {
 					fmt.Fprintf(os.Stderr, "warning: failed to restart master agent: %v\n", err)
@@ -89,6 +91,10 @@ func runResume(cmd *cobra.Command, args []string) error {
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "warning: failed to create pane for %s: %v\n", a.Alias, err)
 				continue
+			}
+
+			if err := database.UpdateAgentPaneID(a.ID, pane.Id); err != nil {
+				fmt.Fprintf(os.Stderr, "warning: failed to update pane ID for %s: %v\n", a.Alias, err)
 			}
 
 			if a.Task != "" {

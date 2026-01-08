@@ -75,6 +75,14 @@ func (db *DB) UpdateAgentStatus(id string, status types.AgentStatus) error {
 	return nil
 }
 
+func (db *DB) UpdateAgentPaneID(id, paneID string) error {
+	_, err := db.conn.Exec(`UPDATE agents SET pane_id = ? WHERE id = ?`, paneID, id)
+	if err != nil {
+		return fmt.Errorf("update agent pane_id: %w", err)
+	}
+	return nil
+}
+
 func (db *DB) DeleteAgent(id string) error {
 	_, err := db.conn.Exec("DELETE FROM agents WHERE id = ?", id)
 	if err != nil {
