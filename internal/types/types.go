@@ -74,6 +74,7 @@ type Agent struct {
 	PaneID             string      `json:"pane_id,omitempty"`
 	Task               string      `json:"task,omitempty"`
 	WorkingDir         string      `json:"working_dir,omitempty"`
+	Branch             string      `json:"branch,omitempty"`
 	Model              string      `json:"model"`
 	Status             AgentStatus `json:"status"`
 	CurrentPlanVersion *int        `json:"current_plan_version,omitempty"`

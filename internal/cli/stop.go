@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/Joe-Degs/swarm/internal/types"
+	"github.com/Joe-Degs/swarm/internal/worktree"
 	"github.com/spf13/cobra"
 )
 
@@ -63,6 +64,12 @@ func runStop(cmd *cobra.Command, args []string) error {
 
 	if err := database.UpdateAgentStatus(agent.ID, types.AgentStatusStopped); err != nil {
 		return fmt.Errorf("update agent status: %w", err)
+	}
+
+	if agent.Branch != "" && agent.WorkingDir != "" {
+		if err := worktree.Remove(session.WorkingDir, agent.WorkingDir); err != nil {
+			fmt.Fprintf(cmd.ErrOrStderr(), "warning: failed to remove worktree: %v\n", err)
+		}
 	}
 
 	fmt.Printf("Agent stopped: %s\n", agent.Alias)

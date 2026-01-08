@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/Joe-Degs/swarm/internal/types"
+	"github.com/Joe-Degs/swarm/internal/worktree"
 	"github.com/oklog/ulid/v2"
 	"github.com/spf13/cobra"
 )
@@ -23,12 +24,14 @@ var (
 	spawnSession string
 	spawnAlias   string
 	spawnModel   string
+	spawnBranch  string
 )
 
 func init() {
 	spawnCmd.Flags().StringVarP(&spawnSession, "session", "s", "", "Session name (required)")
 	spawnCmd.Flags().StringVarP(&spawnAlias, "alias", "a", "", "Agent alias (auto-generated if not provided)")
 	spawnCmd.Flags().StringVarP(&spawnModel, "model", "m", "", "Model for the agent (defaults to session default)")
+	spawnCmd.Flags().StringVarP(&spawnBranch, "branch", "b", "", "Create git worktree on this branch for isolated development")
 	spawnCmd.MarkFlagRequired("session")
 }
 
@@ -79,8 +82,28 @@ func runSpawn(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("tmux session %q not found (try: swarm resume %s)", session.TmuxSession, session.Name)
 	}
 
-	pane, err := tmuxMgr.CreatePane(tmuxSession, alias, session.WorkingDir)
+	workingDir := session.WorkingDir
+	branch := spawnBranch
+
+	if branch != "" {
+		if !worktree.IsGitRepo(session.WorkingDir) {
+			return fmt.Errorf("session working directory is not a git repository (required for --branch)")
+		}
+		worktreePath, err := worktree.Add(session.WorkingDir, alias, branch)
+		if err != nil {
+			return fmt.Errorf("create worktree: %w", err)
+		}
+		workingDir = worktreePath
+		fmt.Printf("Created worktree at %s on branch %s\n", worktreePath, branch)
+	}
+
+	pane, err := tmuxMgr.CreatePane(tmuxSession, alias, workingDir)
 	if err != nil {
+		if branch != "" {
+			if rmErr := worktree.Remove(session.WorkingDir, workingDir); rmErr != nil {
+				fmt.Fprintf(cmd.ErrOrStderr(), "warning: failed to clean up worktree: %v\n", rmErr)
+			}
+		}
 		return fmt.Errorf("create pane: %w", err)
 	}
 
@@ -95,7 +118,8 @@ func runSpawn(cmd *cobra.Command, args []string) error {
 		SessionID:  session.ID,
 		PaneID:     pane.Id,
 		Task:       task,
-		WorkingDir: session.WorkingDir,
+		WorkingDir: workingDir,
+		Branch:     branch,
 		Model:      model,
 		Status:     types.AgentStatusRunning,
 		CreatedAt:  time.Now().UTC(),
@@ -105,6 +129,11 @@ func runSpawn(cmd *cobra.Command, args []string) error {
 		if killErr := tmuxMgr.KillPane(pane); killErr != nil {
 			fmt.Fprintf(cmd.ErrOrStderr(), "warning: failed to clean up pane %s: %v\n", pane.Id, killErr)
 		}
+		if branch != "" {
+			if rmErr := worktree.Remove(session.WorkingDir, workingDir); rmErr != nil {
+				fmt.Fprintf(cmd.ErrOrStderr(), "warning: failed to clean up worktree: %v\n", rmErr)
+			}
+		}
 		return fmt.Errorf("create agent record: %w", err)
 	}
 
@@ -112,6 +141,10 @@ func runSpawn(cmd *cobra.Command, args []string) error {
 	fmt.Printf("  ID: %s\n", agentID)
 	fmt.Printf("  Task: %s\n", task)
 	fmt.Printf("  Model: %s\n", model)
+	if branch != "" {
+		fmt.Printf("  Branch: %s\n", branch)
+		fmt.Printf("  Worktree: %s\n", workingDir)
+	}
 	fmt.Printf("  Pane: %s\n", pane.Id)
 
 	return nil

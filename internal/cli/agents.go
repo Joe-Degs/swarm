@@ -42,7 +42,7 @@ func runAgents(cmd *cobra.Command, args []string) error {
 	}
 
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "ID\tALIAS\tSTATUS\tMODEL\tTASK")
+	fmt.Fprintln(w, "ID\tALIAS\tSTATUS\tMODEL\tBRANCH\tTASK")
 
 	for _, a := range agents {
 		task := a.Task
@@ -53,11 +53,16 @@ func runAgents(cmd *cobra.Command, args []string) error {
 		if len(idDisplay) > 8 {
 			idDisplay = idDisplay[:8]
 		}
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n",
+		branch := a.Branch
+		if branch == "" {
+			branch = "-"
+		}
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n",
 			idDisplay,
 			a.Alias,
 			a.Status,
 			a.Model,
+			branch,
 			task,
 		)
 	}

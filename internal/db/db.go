@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	_ "modernc.org/sqlite"
 )
@@ -84,9 +85,29 @@ func (db *DB) migrate() error {
 		if err != nil {
 			return fmt.Errorf("insert initial migration: %w", err)
 		}
+		version = 1
+	}
+
+	if version < 2 {
+		_, err = db.conn.Exec("ALTER TABLE agents ADD COLUMN branch TEXT")
+		if err != nil && !isColumnExistsError(err) {
+			return fmt.Errorf("migration v2 add branch column: %w", err)
+		}
+		_, err = db.conn.Exec("INSERT INTO schema_migrations (version) VALUES (2)")
+		if err != nil {
+			return fmt.Errorf("insert migration v2: %w", err)
+		}
 	}
 
 	return nil
+}
+
+func isColumnExistsError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "duplicate column") || strings.Contains(msg, "already exists")
 }
 
 func (db *DB) Close() error {

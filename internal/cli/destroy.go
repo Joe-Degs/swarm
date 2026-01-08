@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Joe-Degs/swarm/internal/types"
+	"github.com/Joe-Degs/swarm/internal/worktree"
 	"github.com/spf13/cobra"
 )
 
@@ -61,6 +62,11 @@ func runDestroy(cmd *cobra.Command, args []string) error {
 	}
 
 	for _, a := range agents {
+		if a.Branch != "" && a.WorkingDir != "" {
+			if err := worktree.Remove(session.WorkingDir, a.WorkingDir); err != nil {
+				fmt.Fprintf(os.Stderr, "warning: failed to remove worktree for %s: %v\n", a.Alias, err)
+			}
+		}
 		if a.Status == types.AgentStatusRunning {
 			if err := database.UpdateAgentStatus(a.ID, types.AgentStatusStopped); err != nil {
 				fmt.Fprintf(os.Stderr, "warning: failed to update agent %s: %v\n", a.Alias, err)

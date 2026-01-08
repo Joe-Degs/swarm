@@ -10,9 +10,9 @@ import (
 
 func (db *DB) CreateAgent(a *types.Agent) error {
 	_, err := db.conn.Exec(`
-		INSERT INTO agents (id, alias, session_id, pane_id, task, working_dir, model, status)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		a.ID, a.Alias, a.SessionID, a.PaneID, a.Task, a.WorkingDir, a.Model, a.Status,
+		INSERT INTO agents (id, alias, session_id, pane_id, task, working_dir, branch, model, status)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		a.ID, a.Alias, a.SessionID, a.PaneID, a.Task, a.WorkingDir, a.Branch, a.Model, a.Status,
 	)
 	if err != nil {
 		return fmt.Errorf("insert agent: %w", err)
@@ -22,7 +22,7 @@ func (db *DB) CreateAgent(a *types.Agent) error {
 
 func (db *DB) GetAgent(id string) (*types.Agent, error) {
 	row := db.conn.QueryRow(`
-		SELECT id, alias, session_id, pane_id, task, working_dir, model, status,
+		SELECT id, alias, session_id, pane_id, task, working_dir, branch, model, status,
 		       current_plan_version, current_task_id, created_at, stopped_at,
 		       last_message_at, last_plan_read_at
 		FROM agents WHERE id = ?`, id)
@@ -31,7 +31,7 @@ func (db *DB) GetAgent(id string) (*types.Agent, error) {
 
 func (db *DB) GetAgentByAlias(sessionID, alias string) (*types.Agent, error) {
 	row := db.conn.QueryRow(`
-		SELECT id, alias, session_id, pane_id, task, working_dir, model, status,
+		SELECT id, alias, session_id, pane_id, task, working_dir, branch, model, status,
 		       current_plan_version, current_task_id, created_at, stopped_at,
 		       last_message_at, last_plan_read_at
 		FROM agents WHERE session_id = ? AND alias = ?`, sessionID, alias)
@@ -40,7 +40,7 @@ func (db *DB) GetAgentByAlias(sessionID, alias string) (*types.Agent, error) {
 
 func (db *DB) ListAgentsBySession(sessionID string) ([]*types.Agent, error) {
 	rows, err := db.conn.Query(`
-		SELECT id, alias, session_id, pane_id, task, working_dir, model, status,
+		SELECT id, alias, session_id, pane_id, task, working_dir, branch, model, status,
 		       current_plan_version, current_task_id, created_at, stopped_at,
 		       last_message_at, last_plan_read_at
 		FROM agents WHERE session_id = ? ORDER BY created_at DESC`, sessionID)
@@ -102,13 +102,13 @@ func (db *DB) CountAgentsBySession(sessionID string) (int, error) {
 
 func scanAgent(row *sql.Row) (*types.Agent, error) {
 	var a types.Agent
-	var paneID, task, workingDir, currentTaskID sql.NullString
+	var paneID, task, workingDir, branch, currentTaskID sql.NullString
 	var currentPlanVersion sql.NullInt64
 	var createdAtStr string
 	var stoppedAt, lastMessageAt, lastPlanReadAt sql.NullString
 
 	err := row.Scan(
-		&a.ID, &a.Alias, &a.SessionID, &paneID, &task, &workingDir,
+		&a.ID, &a.Alias, &a.SessionID, &paneID, &task, &workingDir, &branch,
 		&a.Model, &a.Status, &currentPlanVersion, &currentTaskID,
 		&createdAtStr, &stoppedAt, &lastMessageAt, &lastPlanReadAt,
 	)
@@ -122,6 +122,7 @@ func scanAgent(row *sql.Row) (*types.Agent, error) {
 	a.PaneID = paneID.String
 	a.Task = task.String
 	a.WorkingDir = workingDir.String
+	a.Branch = branch.String
 	a.CurrentTaskID = currentTaskID.String
 
 	if currentPlanVersion.Valid {
@@ -153,13 +154,13 @@ func scanAgent(row *sql.Row) (*types.Agent, error) {
 
 func scanAgentRows(rows *sql.Rows) (*types.Agent, error) {
 	var a types.Agent
-	var paneID, task, workingDir, currentTaskID sql.NullString
+	var paneID, task, workingDir, branch, currentTaskID sql.NullString
 	var currentPlanVersion sql.NullInt64
 	var createdAtStr string
 	var stoppedAt, lastMessageAt, lastPlanReadAt sql.NullString
 
 	err := rows.Scan(
-		&a.ID, &a.Alias, &a.SessionID, &paneID, &task, &workingDir,
+		&a.ID, &a.Alias, &a.SessionID, &paneID, &task, &workingDir, &branch,
 		&a.Model, &a.Status, &currentPlanVersion, &currentTaskID,
 		&createdAtStr, &stoppedAt, &lastMessageAt, &lastPlanReadAt,
 	)
@@ -170,6 +171,7 @@ func scanAgentRows(rows *sql.Rows) (*types.Agent, error) {
 	a.PaneID = paneID.String
 	a.Task = task.String
 	a.WorkingDir = workingDir.String
+	a.Branch = branch.String
 	a.CurrentTaskID = currentTaskID.String
 
 	if currentPlanVersion.Valid {

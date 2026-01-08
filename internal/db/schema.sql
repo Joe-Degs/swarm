@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS agents (
     pane_id TEXT,
     task TEXT,
     working_dir TEXT,
+    branch TEXT,
     model TEXT NOT NULL DEFAULT 'sonnet',
     status TEXT NOT NULL DEFAULT 'running',
     current_plan_version INTEGER,
