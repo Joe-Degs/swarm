@@ -145,16 +145,31 @@ func (m *Manager) ListPanes(session *gotmux.Session) ([]*gotmux.Pane, error) {
 	return allPanes, nil
 }
 
-func (m *Manager) StartClaudeInPane(pane *gotmux.Pane, task, model string) error {
+func (m *Manager) StartClaudeInPane(pane *gotmux.Pane, task, model, systemPrompt string) error {
 	cmd := "claude"
 	if model != "" && model != "sonnet" {
-		cmd += " --model " + model
+		cmd += " --model " + shellEscape(model)
+	}
+	if systemPrompt != "" {
+		cmd += " --append-system-prompt " + shellEscape(systemPrompt)
 	}
 	if task != "" {
-		escapedTask := strings.ReplaceAll(task, "'", "'\\''")
-		cmd += fmt.Sprintf(" '%s'", escapedTask)
+		cmd += " " + shellEscape(task)
 	}
-	return pane.SendKeys(cmd)
+	if err := pane.SendKeys(cmd); err != nil {
+		return err
+	}
+	_, err := m.tmux.Command("send-keys", "-t", pane.Id, "Enter")
+	return err
+}
+
+func shellEscape(s string) string {
+	if s == "" {
+		return "''"
+	}
+	s = strings.ReplaceAll(s, "\n", " ")
+	s = strings.ReplaceAll(s, "'", "'\\''")
+	return "'" + s + "'"
 }
 
 func (m *Manager) KillPane(pane *gotmux.Pane) error {

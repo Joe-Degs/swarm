@@ -25,6 +25,7 @@ var (
 	spawnAlias   string
 	spawnModel   string
 	spawnBranch  string
+	spawnStart   bool
 )
 
 func init() {
@@ -32,6 +33,7 @@ func init() {
 	spawnCmd.Flags().StringVarP(&spawnAlias, "alias", "a", "", "Agent alias (auto-generated if not provided)")
 	spawnCmd.Flags().StringVarP(&spawnModel, "model", "m", "", "Model for the agent (defaults to session default)")
 	spawnCmd.Flags().StringVarP(&spawnBranch, "branch", "b", "", "Create git worktree on this branch for isolated development")
+	spawnCmd.Flags().BoolVar(&spawnStart, "start", false, "Start Claude automatically with the task")
 	spawnCmd.MarkFlagRequired("session")
 }
 
@@ -137,6 +139,13 @@ func runSpawn(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("create agent record: %w", err)
 	}
 
+	if spawnStart {
+		context := generateAgentContext(alias, branch)
+		if err := tmuxMgr.StartClaudeInPane(pane, task, model, context); err != nil {
+			fmt.Fprintf(cmd.ErrOrStderr(), "warning: failed to start claude: %v\n", err)
+		}
+	}
+
 	fmt.Printf("Agent spawned: %s\n", alias)
 	fmt.Printf("  ID: %s\n", agentID)
 	fmt.Printf("  Task: %s\n", task)
@@ -146,8 +155,20 @@ func runSpawn(cmd *cobra.Command, args []string) error {
 		fmt.Printf("  Worktree: %s\n", workingDir)
 	}
 	fmt.Printf("  Pane: %s\n", pane.Id)
+	if spawnStart {
+		fmt.Printf("  Claude: started\n")
+	}
 
 	return nil
+}
+
+func generateAgentContext(alias, branch string) string {
+	context := fmt.Sprintf("You are agent '%s' in a swarm session with multiple agents working in parallel.", alias)
+	if branch != "" {
+		context += fmt.Sprintf(" You are working on branch '%s' in an isolated worktree.", branch)
+	}
+	context += " Focus on your assigned task. Commit your work frequently. Do not modify files outside your task scope."
+	return context
 }
 
 func generateWorkerAlias(sessionID string) (string, error) {

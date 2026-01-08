@@ -123,8 +123,8 @@ func runInit(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("create master agent record: %w", err)
 	}
 
-	if initTask != "" {
-		if err := tmuxMgr.StartClaudeInPane(panes[0], initTask, model); err != nil {
+	if initTask != "" && len(panes) > 0 {
+		if err := tmuxMgr.StartClaudeInPane(panes[0], initTask, model, ""); err != nil {
 			fmt.Fprintf(os.Stderr, "warning: failed to start claude: %v\n", err)
 		}
 	}

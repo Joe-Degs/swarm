@@ -76,7 +76,7 @@ func runResume(cmd *cobra.Command, args []string) error {
 				fmt.Fprintf(os.Stderr, "warning: failed to update master pane ID: %v\n", err)
 			}
 			if a.Task != "" {
-				if err := tmuxMgr.StartClaudeInPane(masterPane, a.Task, a.Model); err != nil {
+				if err := tmuxMgr.StartClaudeInPane(masterPane, a.Task, a.Model, ""); err != nil {
 					fmt.Fprintf(os.Stderr, "warning: failed to restart master agent: %v\n", err)
 				}
 			}
@@ -98,7 +98,7 @@ func runResume(cmd *cobra.Command, args []string) error {
 			}
 
 			if a.Task != "" {
-				if err := tmuxMgr.StartClaudeInPane(pane, a.Task, a.Model); err != nil {
+				if err := tmuxMgr.StartClaudeInPane(pane, a.Task, a.Model, ""); err != nil {
 					fmt.Fprintf(os.Stderr, "warning: failed to restart %s: %v\n", a.Alias, err)
 				}
 			}
