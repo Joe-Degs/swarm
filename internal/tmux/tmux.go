@@ -187,3 +187,32 @@ func (m *Manager) ApplyLayout(session *gotmux.Session) error {
 	}
 	return nil
 }
+
+func (m *Manager) IsPaneAlive(paneID string) bool {
+	output, err := m.tmux.Command("list-panes", "-a", "-F", "#{pane_id}")
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(output, "\n") {
+		if strings.TrimSpace(line) == paneID {
+			return true
+		}
+	}
+	return false
+}
+
+func (m *Manager) GetPaneCommand(paneID string) (string, error) {
+	output, err := m.tmux.Command("display-message", "-t", paneID, "-p", "#{pane_current_command}")
+	if err != nil {
+		return "", fmt.Errorf("get pane command: %w", err)
+	}
+	return strings.TrimSpace(output), nil
+}
+
+func (m *Manager) IsClaudeRunning(paneID string) bool {
+	cmd, err := m.GetPaneCommand(paneID)
+	if err != nil {
+		return false
+	}
+	return cmd == "claude" || cmd == "node"
+}

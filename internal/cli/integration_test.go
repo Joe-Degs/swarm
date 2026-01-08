@@ -245,3 +245,252 @@ func runWithError(binary string, args ...string) (string, error) {
 func randomSuffix() string {
 	return fmt.Sprintf("%d", time.Now().UnixNano())
 }
+
+func TestIntegration_SpawnAgent(t *testing.T) {
+	if !tmuxAvailable() {
+		t.Skip("tmux not available")
+	}
+
+	binary := buildBinary(t)
+	sessionName := "test-spawn-" + randomSuffix()
+
+	t.Cleanup(func() {
+		run(t, binary, "destroy", sessionName, "--force")
+	})
+
+	run(t, binary, "init", sessionName)
+
+	t.Run("spawn creates agent", func(t *testing.T) {
+		output := run(t, binary, "spawn", "test task", "-s", sessionName, "-a", "worker-1")
+
+		if !strings.Contains(output, "Agent spawned") {
+			t.Errorf("expected 'Agent spawned' in output, got: %s", output)
+		}
+		if !strings.Contains(output, "worker-1") {
+			t.Errorf("expected 'worker-1' in output, got: %s", output)
+		}
+	})
+
+	t.Run("agents lists spawned agent", func(t *testing.T) {
+		output := run(t, binary, "agents", "-s", sessionName)
+
+		if !strings.Contains(output, "worker-1") {
+			t.Errorf("expected 'worker-1' in agents list, got: %s", output)
+		}
+		if !strings.Contains(output, "running") {
+			t.Errorf("expected 'running' status in agents list, got: %s", output)
+		}
+	})
+
+	t.Run("spawn auto-generates alias", func(t *testing.T) {
+		output := run(t, binary, "spawn", "another task", "-s", sessionName)
+
+		if !strings.Contains(output, "worker-2") {
+			t.Errorf("expected auto-generated 'worker-2' alias, got: %s", output)
+		}
+	})
+
+	t.Run("spawn rejects duplicate alias", func(t *testing.T) {
+		output, err := runWithError(binary, "spawn", "dup task", "-s", sessionName, "-a", "worker-1")
+
+		if err == nil {
+			t.Error("expected error for duplicate alias")
+		}
+		if !strings.Contains(output, "already exists") {
+			t.Errorf("expected 'already exists' error, got: %s", output)
+		}
+	})
+}
+
+func TestIntegration_StopAgent(t *testing.T) {
+	if !tmuxAvailable() {
+		t.Skip("tmux not available")
+	}
+
+	binary := buildBinary(t)
+	sessionName := "test-stop-" + randomSuffix()
+
+	t.Cleanup(func() {
+		run(t, binary, "destroy", sessionName, "--force")
+	})
+
+	run(t, binary, "init", sessionName)
+	run(t, binary, "spawn", "task to stop", "-s", sessionName, "-a", "worker-stop")
+
+	t.Run("stop changes agent status", func(t *testing.T) {
+		output := run(t, binary, "stop", "worker-stop", "-s", sessionName)
+
+		if !strings.Contains(output, "stopped") {
+			t.Errorf("expected 'stopped' in output, got: %s", output)
+		}
+
+		agentsOutput := run(t, binary, "agents", "-s", sessionName)
+		if !strings.Contains(agentsOutput, "stopped") {
+			t.Errorf("expected 'stopped' status in agents list, got: %s", agentsOutput)
+		}
+	})
+
+	t.Run("stop non-existent agent fails", func(t *testing.T) {
+		output, err := runWithError(binary, "stop", "nonexistent", "-s", sessionName)
+
+		if err == nil {
+			t.Error("expected error for non-existent agent")
+		}
+		if !strings.Contains(output, "not found") {
+			t.Errorf("expected 'not found' error, got: %s", output)
+		}
+	})
+}
+
+func TestIntegration_AgentsLive(t *testing.T) {
+	if !tmuxAvailable() {
+		t.Skip("tmux not available")
+	}
+
+	binary := buildBinary(t)
+	sessionName := "test-live-" + randomSuffix()
+
+	t.Cleanup(func() {
+		run(t, binary, "destroy", sessionName, "--force")
+	})
+
+	run(t, binary, "init", sessionName)
+	run(t, binary, "spawn", "live task", "-s", sessionName, "-a", "worker-live")
+
+	t.Run("agents --live shows live status", func(t *testing.T) {
+		output := run(t, binary, "agents", "-s", sessionName, "--live")
+
+		if !strings.Contains(output, "LIVE") {
+			t.Errorf("expected 'LIVE' column header, got: %s", output)
+		}
+		if !strings.Contains(output, "shell") {
+			t.Errorf("expected 'shell' live status for idle pane, got: %s", output)
+		}
+	})
+}
+
+func TestIntegration_SpawnWithWorktree(t *testing.T) {
+	if !tmuxAvailable() {
+		t.Skip("tmux not available")
+	}
+
+	binary := buildBinary(t)
+	sessionName := "test-worktree-" + randomSuffix()
+	tmpDir := setupGitRepo(t)
+
+	t.Cleanup(func() {
+		run(t, binary, "destroy", sessionName, "--force")
+	})
+
+	run(t, binary, "init", sessionName, "--dir", tmpDir)
+
+	t.Run("spawn with --branch creates worktree", func(t *testing.T) {
+		output := run(t, binary, "spawn", "worktree task", "-s", sessionName, "-a", "worker-wt", "-b", "feature-test")
+
+		if !strings.Contains(output, "worktree") || !strings.Contains(output, "feature-test") {
+			t.Errorf("expected worktree info in output, got: %s", output)
+		}
+
+		worktreePath := filepath.Join(tmpDir, ".trees", "worker-wt")
+		if _, err := os.Stat(worktreePath); os.IsNotExist(err) {
+			t.Error("worktree directory was not created")
+		}
+	})
+
+	t.Run("agents shows branch info", func(t *testing.T) {
+		output := run(t, binary, "agents", "-s", sessionName)
+
+		if !strings.Contains(output, "feature-test") {
+			t.Errorf("expected 'feature-test' branch in agents list, got: %s", output)
+		}
+	})
+
+	t.Run("stop cleans up worktree", func(t *testing.T) {
+		run(t, binary, "stop", "worker-wt", "-s", sessionName)
+
+		worktreePath := filepath.Join(tmpDir, ".trees", "worker-wt")
+		if _, err := os.Stat(worktreePath); !os.IsNotExist(err) {
+			t.Error("worktree should be cleaned up after stop")
+		}
+	})
+}
+
+func TestIntegration_CheckCommand(t *testing.T) {
+	if !tmuxAvailable() {
+		t.Skip("tmux not available")
+	}
+
+	binary := buildBinary(t)
+	sessionName := "test-check-" + randomSuffix()
+
+	t.Cleanup(func() {
+		run(t, binary, "destroy", sessionName, "--force")
+	})
+
+	run(t, binary, "init", sessionName)
+	run(t, binary, "spawn", "check task", "-s", sessionName, "-a", "worker-check")
+
+	t.Run("check reports agent status", func(t *testing.T) {
+		output := run(t, binary, "check", sessionName)
+
+		if !strings.Contains(output, "Checked") {
+			t.Errorf("expected 'Checked' in output, got: %s", output)
+		}
+	})
+
+	t.Run("check --all works", func(t *testing.T) {
+		output := run(t, binary, "check", "--all")
+
+		if !strings.Contains(output, "Checked") {
+			t.Errorf("expected 'Checked' in output, got: %s", output)
+		}
+	})
+}
+
+func TestIntegration_WorktreeCommands(t *testing.T) {
+	if !tmuxAvailable() {
+		t.Skip("tmux not available")
+	}
+
+	binary := buildBinary(t)
+	sessionName := "test-wt-cmd-" + randomSuffix()
+	tmpDir := setupGitRepo(t)
+
+	t.Cleanup(func() {
+		run(t, binary, "destroy", sessionName, "--force")
+	})
+
+	run(t, binary, "init", sessionName, "--dir", tmpDir)
+	run(t, binary, "spawn", "wt task", "-s", sessionName, "-a", "wt-agent", "-b", "feature-wt-cmd")
+
+	t.Run("worktree list shows worktrees", func(t *testing.T) {
+		output := run(t, binary, "worktree", "list", "-s", sessionName)
+
+		if !strings.Contains(output, "feature-wt-cmd") {
+			t.Errorf("expected 'feature-wt-cmd' in worktree list, got: %s", output)
+		}
+	})
+}
+
+func setupGitRepo(t *testing.T) string {
+	t.Helper()
+
+	dir := t.TempDir()
+
+	cmds := [][]string{
+		{"git", "init"},
+		{"git", "config", "user.email", "test@test.com"},
+		{"git", "config", "user.name", "Test"},
+		{"git", "commit", "--allow-empty", "-m", "initial commit"},
+	}
+
+	for _, args := range cmds {
+		cmd := exec.Command(args[0], args[1:]...)
+		cmd.Dir = dir
+		if output, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("setup git repo failed: %v\n%s", err, output)
+		}
+	}
+
+	return dir
+}

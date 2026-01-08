@@ -15,10 +15,14 @@ var agentsCmd = &cobra.Command{
 	RunE:  runAgents,
 }
 
-var agentsSession string
+var (
+	agentsSession string
+	agentsLive    bool
+)
 
 func init() {
 	agentsCmd.Flags().StringVarP(&agentsSession, "session", "s", "", "Session name (required)")
+	agentsCmd.Flags().BoolVarP(&agentsLive, "live", "l", false, "Show live pane/claude status")
 	agentsCmd.MarkFlagRequired("session")
 }
 
@@ -42,7 +46,11 @@ func runAgents(cmd *cobra.Command, args []string) error {
 	}
 
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "ID\tALIAS\tSTATUS\tMODEL\tBRANCH\tTASK")
+	if agentsLive {
+		fmt.Fprintln(w, "ID\tALIAS\tSTATUS\tLIVE\tMODEL\tBRANCH\tTASK")
+	} else {
+		fmt.Fprintln(w, "ID\tALIAS\tSTATUS\tMODEL\tBRANCH\tTASK")
+	}
 
 	for _, a := range agents {
 		task := a.Task
@@ -57,16 +65,43 @@ func runAgents(cmd *cobra.Command, args []string) error {
 		if branch == "" {
 			branch = "-"
 		}
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n",
-			idDisplay,
-			a.Alias,
-			a.Status,
-			a.Model,
-			branch,
-			task,
-		)
+
+		if agentsLive {
+			live := getLiveStatus(a.PaneID)
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+				idDisplay,
+				a.Alias,
+				a.Status,
+				live,
+				a.Model,
+				branch,
+				task,
+			)
+		} else {
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n",
+				idDisplay,
+				a.Alias,
+				a.Status,
+				a.Model,
+				branch,
+				task,
+			)
+		}
 	}
 
 	w.Flush()
 	return nil
+}
+
+func getLiveStatus(paneID string) string {
+	if paneID == "" {
+		return "?"
+	}
+	if !tmuxMgr.IsPaneAlive(paneID) {
+		return "dead"
+	}
+	if tmuxMgr.IsClaudeRunning(paneID) {
+		return "claude"
+	}
+	return "shell"
 }
