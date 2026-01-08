@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/Joe-Degs/swarm/internal/context"
 	"github.com/Joe-Degs/swarm/internal/types"
 	"github.com/oklog/ulid/v2"
 	"github.com/spf13/cobra"
@@ -123,9 +124,13 @@ func runInit(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("create master agent record: %w", err)
 	}
 
-	if initTask != "" && len(panes) > 0 {
-		if err := tmuxMgr.StartClaudeInPane(panes[0], initTask, model, ""); err != nil {
-			fmt.Fprintf(os.Stderr, "warning: failed to start claude: %v\n", err)
+	if err := context.GenerateMasterContext(cfg, session); err != nil {
+		fmt.Fprintf(os.Stderr, "warning: failed to generate master context: %v\n", err)
+	}
+
+	if len(panes) > 0 {
+		if err := tmuxMgr.SetAgentEnv(panes[0], masterID); err != nil {
+			fmt.Fprintf(os.Stderr, "warning: failed to set agent env: %v\n", err)
 		}
 	}
 

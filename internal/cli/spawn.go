@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Joe-Degs/swarm/internal/context"
 	"github.com/Joe-Degs/swarm/internal/types"
 	"github.com/Joe-Degs/swarm/internal/worktree"
 	"github.com/oklog/ulid/v2"
@@ -139,9 +140,17 @@ func runSpawn(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("create agent record: %w", err)
 	}
 
+	if err := context.GenerateWorkerContext(cfg, session, agent); err != nil {
+		fmt.Fprintf(cmd.ErrOrStderr(), "warning: failed to generate worker context: %v\n", err)
+	}
+
+	if err := tmuxMgr.SetAgentEnv(pane, agentID); err != nil {
+		fmt.Fprintf(cmd.ErrOrStderr(), "warning: failed to set agent env: %v\n", err)
+	}
+
 	if spawnStart {
-		context := generateAgentContext(alias, branch)
-		if err := tmuxMgr.StartClaudeInPane(pane, task, model, context); err != nil {
+		workerCtx := generateAgentContext(alias, branch)
+		if err := tmuxMgr.StartClaudeInPane(pane, task, model, workerCtx); err != nil {
 			fmt.Fprintf(cmd.ErrOrStderr(), "warning: failed to start claude: %v\n", err)
 		}
 	}

@@ -73,6 +73,7 @@ func init() {
 	rootCmd.AddCommand(spawnCmd)
 	rootCmd.AddCommand(agentsCmd)
 	rootCmd.AddCommand(stopCmd)
+	rootCmd.AddCommand(startCmd)
 	rootCmd.AddCommand(attachCmd)
 	rootCmd.AddCommand(worktreeCmd)
 	rootCmd.AddCommand(checkCmd)

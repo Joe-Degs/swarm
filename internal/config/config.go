@@ -75,3 +75,20 @@ func (c *Config) DBPath() string {
 func (c *Config) EnsureDataDir() error {
 	return os.MkdirAll(c.DataDir, 0755)
 }
+
+func (c *Config) SessionDir(sessionID string) string {
+	return filepath.Join(c.DataDir, "sessions", sessionID)
+}
+
+func (c *Config) MasterContextPath(sessionID string) string {
+	return filepath.Join(c.SessionDir(sessionID), "master.claude.md")
+}
+
+func (c *Config) WorkerContextPath(sessionID, agentID string) string {
+	return filepath.Join(c.SessionDir(sessionID), "workers", agentID+".claude.md")
+}
+
+func (c *Config) EnsureSessionDir(sessionID string) error {
+	workersDir := filepath.Join(c.SessionDir(sessionID), "workers")
+	return os.MkdirAll(workersDir, 0755)
+}

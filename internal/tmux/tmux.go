@@ -156,10 +156,11 @@ func (m *Manager) StartClaudeInPane(pane *gotmux.Pane, task, model, systemPrompt
 	if task != "" {
 		cmd += " " + shellEscape(task)
 	}
-	if err := pane.SendKeys(cmd); err != nil {
-		return err
+	_, err := m.tmux.Command("send-keys", "-t", pane.Id, "-l", cmd)
+	if err != nil {
+		return fmt.Errorf("send command: %w", err)
 	}
-	_, err := m.tmux.Command("send-keys", "-t", pane.Id, "Enter")
+	_, err = m.tmux.Command("send-keys", "-t", pane.Id, "Enter")
 	return err
 }
 
@@ -215,4 +216,14 @@ func (m *Manager) IsClaudeRunning(paneID string) bool {
 		return false
 	}
 	return cmd == "claude" || cmd == "node"
+}
+
+func (m *Manager) SetAgentEnv(pane *gotmux.Pane, agentID string) error {
+	cmd := fmt.Sprintf("export SWARM_AGENT_ID=%s", agentID)
+	_, err := m.tmux.Command("send-keys", "-t", pane.Id, "-l", cmd)
+	if err != nil {
+		return fmt.Errorf("send export: %w", err)
+	}
+	_, err = m.tmux.Command("send-keys", "-t", pane.Id, "Enter")
+	return err
 }
