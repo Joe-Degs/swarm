@@ -77,6 +77,11 @@ func init() {
 	rootCmd.AddCommand(attachCmd)
 	rootCmd.AddCommand(worktreeCmd)
 	rootCmd.AddCommand(checkCmd)
+
+	rootCmd.AddCommand(logCmd)
+	rootCmd.AddCommand(queryCmd)
+	rootCmd.AddCommand(sendCmd)
+	rootCmd.AddCommand(logsCmd)
 }
 
 var versionCmd = &cobra.Command{

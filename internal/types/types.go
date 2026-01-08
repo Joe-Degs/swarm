@@ -46,6 +46,7 @@ const (
 	MessageTypeTaskBlocked  MessageType = "task_blocked"
 	MessageTypeTaskAssigned MessageType = "task_assigned"
 	MessageTypePlanUpdated  MessageType = "plan_updated"
+	MessageTypeToolUse      MessageType = "tool_use"
 )
 
 type Session struct {
